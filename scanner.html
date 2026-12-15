@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="th">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>สแกน QR Code</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#f1f7f7;font:16px system-ui,sans-serif;color:#203746;padding:18px}main{max-width:480px;margin:auto;background:#fff;border:1px solid #dce7e9;border-radius:18px;padding:18px}h2{font-size:20px;margin:0 0 16px}#reader{overflow:hidden;border-radius:12px;background:#e8f4f3}#status{min-height:48px;text-align:center;line-height:1.6}button{background:#087f83;color:white;border:0;border-radius:10px;padding:12px 20px;width:100%;font:inherit}#retry[hidden]{display:none}</style>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script></head>
+<body><main><h2>สแกน QR Code เครื่องมือแพทย์</h2><div id="reader"></div><p id="status" role="status">กำลังเปิดกล้อง...</p><button id="retry" hidden>ลองเปิดกล้องอีกครั้ง</button><button id="cancel" style="margin-top:10px;background:#64748b">ปิดหน้าสแกน</button></main>
+<script>
+const params=new URLSearchParams(location.hash.slice(1));
+const origin=params.get('origin'); const nonce=params.get('nonce');
+const status=document.getElementById('status'); const retry=document.getElementById('retry');
+let scanner=null, busy=false, sent=false, timer=null;
+function validOrigin(s){try{const u=new URL(s);return u.origin===s && u.protocol==='https:' && (u.hostname==='script.google.com'||u.hostname.endsWith('.googleusercontent.com'));}catch{return false;}}
+async function stop(){if(scanner){try{if(scanner.isScanning)await scanner.stop();}catch{}try{scanner.clear();}catch{} scanner=null;}}
+window.addEventListener('message',e=>{if(e.source===window.opener&&e.origin===origin&&e.data?.type==='MED_QR_ACK'&&e.data.nonce===nonce&&sent){clearTimeout(timer);status.textContent='อ่านรหัสสำเร็จ';window.close();}});
+async function start(){if(busy||sent)return;retry.hidden=true;busy=true;try{if(!window.opener||!validOrigin(origin)||!nonce)throw new Error('กรุณาเปิดจากปุ่มสแกนในระบบหลัก');await stop();scanner=new Html5Qrcode('reader');status.textContent='กำลังเปิดกล้อง...';await scanner.start({facingMode:'environment'},{fps:10,qrbox:(w,h)=>{const n=Math.floor(Math.min(w,h)*0.72);return {width:n,height:n};}},async code=>{if(sent)return;sent=true;status.textContent='กำลังส่งรหัสกลับระบบ...';await stop();window.opener.postMessage({type:'MED_QR_RESULT',nonce,code},origin);timer=setTimeout(()=>{status.textContent='ระบบหลักยังไม่ตอบรับ กรุณากลับไปเปิดหน้าสแกนใหม่';},5000);},()=>{});if(!sent)status.textContent='จัด QR Code ให้อยู่ภายในกรอบ';}catch(e){await stop();status.textContent='เปิดกล้องไม่ได้: '+(e.message||String(e));retry.hidden=false;}finally{busy=false;}}
+retry.onclick=start;document.getElementById('cancel').onclick=async()=>{await stop();window.close();};window.addEventListener('pagehide',()=>{stop();});start();
+</script></body></html>
